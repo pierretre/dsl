@@ -13,21 +13,21 @@ Entrypoint returns Entrypoint:
 ;
 
 FunctionDef returns FunctionDef:
-    'let' returnType=FunctionType name=ID ('()' | ( '('parameters+=Parameter  ("," parameters+=Parameter  )* ) ')' ) body=Block
+    'let' returnType=FunctionType name=ID ( '(' (parameters+=Parameter("," parameters+=Parameter  )* )? ')' ) body=Block
 ;
 
-Parameter returns Variable:
+Parameter returns VariableDeclStmt:
     type=VarType name=ID;
 
 Block returns Block:
     '{' statements+=Statement* '}';
 
 Statement returns Statement:
-    (SetSpeedStmt | IfStmt | LoopStmt | VariableAffStmt | Variable | MovementStmt | RotationStmt | FunctionCallStmt | ReturnStmt)
+    (SetSpeedStmt | IfStmt | LoopStmt | VariableAffStmt | VariableDeclStmt | MovementStmt | RotationStmt | FunctionCallStmt | ReturnStmt)
 ;
 
 ReturnStmt returns ReturnStmt:
-    'return' expr=Expression;
+    'return' (expr=Expression)?;
 
 Expression returns Expression:
     NumeralExpression | BooleanExpression;
@@ -86,26 +86,21 @@ FunctionCall returns FunctionCall:
 ;
 
 VariableRef returns VariableRef:
-    decl=[Variable:ID]
+    decl=[VariableDeclStmt:ID]
 ;
 
 IfStmt returns IfStmt:
-    'if' condition=Expression 'then' thenBlock=Block
-    (elseif+=ElseIf)*
-    ( 'else' elseBlock=Block )?
+    'if' condition=BooleanExpression 'then' thenBlock=Block ( 'else' elseBlock=Block)?
 ;
 
-ElseIf returns ElseIf:
-    'else' 'if' condition=Expression 'then' thenBlock=Block;
-
 LoopStmt returns LoopStmt:
-    'loop' condition=Expression block=Block;
+    'loop' condition=BooleanExpression block=Block;
 
-Variable returns Variable:
-    'var' type=VarType name=ID '=' value=VariableValue;
+VariableDeclStmt returns VariableDeclStmt:
+    'var' type=VarType name=ID '=' value=Expression;
 
 VariableAffStmt returns VariableAffStmt:
-    {VariableAffStmt} decl=[Variable:ID] '=' expr=Expression;
+    {VariableAffStmt} decl=[VariableDeclStmt:ID] '=' expr=Expression;
 
 MovementStmt returns MovementStmt:
     direction=Direction expr=Expression;
@@ -117,17 +112,13 @@ SetSpeedStmt returns SetSpeedStmt:
     'setSpeed(' value=Expression ')';
 
 FunctionCallStmt returns FunctionCallStmt:
-    {FunctionCallStmt} voidfct=[FunctionDef:ID] ( '()' | '(' parameters+=Expression  ("," parameters+=Expression  )* ')')
-;
+    {FunctionCallStmt} voidfct=[FunctionDef:ID] ( '(' ( parameters+=Expression  ("," parameters+=Expression  )* ')')?);
 
 Unit returns Unit:
     'mm' | 'cm';
 
 ComparisonOperator returns ComparisonOperator:
     '<' | '<=' | '==' | '>=' | '>' | '!=';
-
-VariableValue returns VariableValue:
-    {VariableValue} value=Expression;
 
 VarType returns VarType:
     'number' | 'bool';

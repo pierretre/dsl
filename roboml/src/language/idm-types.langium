@@ -32,7 +32,7 @@ interface Statement {
 
 interface FunctionDef {
 	name: string
-	parameters: Variable[]
+	parameters: VariableDeclStmt[]
 	returnType: FunctionType
 	body: Block
 }
@@ -49,7 +49,6 @@ interface IfStmt extends Statement {
 	condition: Expression
 	thenBlock: Block
 	elseBlock?: Block
-	elseif: ElseIf[]
 }
 
 interface ElseIf {
@@ -64,16 +63,6 @@ interface ReturnStmt extends Statement {
 interface LoopStmt extends Statement {
 	condition: Expression
 	block: Block
-}
-
-interface Variable {
-	name: string
-	type: VarType
-	value?: VariableValue
-}
-
-interface VariableValue {
-	value: Expression
 }
 
 interface MovementStmt extends Statement {
@@ -101,12 +90,18 @@ interface LiteralExpression extends Expression {
 interface SensorFunctionCall extends LiteralExpression {
 }
 
+interface VariableDeclStmt extends Statement {
+	name: string
+	type: VarType
+	value?: Expression
+}
+
 interface VariableRef extends LiteralExpression {
-	decl: @Variable
+	decl: @VariableDeclStmt
 }
 
 interface VariableAffStmt extends Statement {
-	decl: @Variable
+	decl: @VariableDeclStmt
 	expr: Expression
 }
 
