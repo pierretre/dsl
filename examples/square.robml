@@ -17,4 +17,6 @@ let void square(){
     Clock 90
     Forward 300 in mm
     Clock 90
+
+    return 1
 }

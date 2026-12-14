@@ -1,5 +1,5 @@
 let void entry () {
-    setSpeed(200 mm) // distance per second (here 200mm/s)
+    setSpeed(200) // distance per second (here 200mm/s)
     var number time = getTimestamp()
     loop time < 60000
     {
@@ -8,4 +8,12 @@ let void entry () {
         Clock 90
         time = getTimestamp()
     }
+}
+
+let number square() { 
+    if 1 < 2 then {
+        var number a = 2
+    }
+
+    return 3
 }

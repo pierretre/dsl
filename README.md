@@ -213,15 +213,17 @@ More information about how to plug the visitor into your Langium project can be 
 ### Interpretation: 
 
 In this lab, your interpreter will run on a web-based simulator for the robot written in JavaScript.
-You will find in the interpreter folder of this repository, the code of the simulator provided for this part of the lab.
+  
+The TypeScript files located in the `interpreter/src/web/lib` folder are used to display the simulation on the web page and should only be used on the client side.
 The Typescript files in the `src/web/simulator` folder represent the elements of the simulation used in your interpreter.
 Especially, you will find the *Robot* class that will be manipulated by your interpreter.
 In addition, you will find the scene classes representing the environment in which the robot evolves.  
-The scene **REQUIRES** you to add timestamp objects recording the steps of the simulation to replay it on the web page.  
-The TypeScript files in the `src/web/lib` folder are used to display the simulation on the web page and should only be used on the client side.
+The scene **REQUIRES** you to add timestamp objects recording the steps of the simulation to replay it on the web page.
 This TypeScript code expects to receive the final state of the scene simulated.
-The `static` folder needs to be merged with the `static` folder of Langium and the `index.html` files must replace the existing one.
-Finally, we use P5 to render the simulation in the browser, so you have to install it:
+
+Merge the  `static` folder with the `static` folder of Langium replacing the existing `index.html` with the one from `src/web/lib`. 
+
+Install P5 dependecy, used to render the simulation in the browser.
 
 ```bash
 npm i p5@1.11.3
@@ -270,6 +272,110 @@ The method `getModelFromUri`, enables, from a document URI, to get your root con
 Even if it is not used in this example, you can use it for your own code.
 
 Finally, you can execute `npm run serve` to run your server/client architecture, and go to the printed URL to test your application.
+
+#### How the UI talks to the validator (the message exchange in one page)
+
+Two programs run: the **page** (Monaco editor + buttons, in the browser main thread) and the **language server** (`main-browser.ts`, in a Web Worker). They share no variables, only JSON messages over a connection (the Language Server Protocol, which is JSON-RPC). There are three kinds of messages:
+
+| Kind | Direction | Answer? | Example |
+|---|---|---|---|
+| Notification | either way | no | `textDocument/didChange` (the editor sends every keystroke) |
+| Request | either way | yes (a `Promise`) | your `robo-ml/parseAndValidate` |
+| Diagnostics | server → client | no | `textDocument/publishDiagnostics` (the red squiggles) |
+
+**What already happens without any code of yours:** typing in Monaco makes the client send the text (with the document URI) to the worker; Langium parses, links and validates it (including your validator) and pushes the diagnostics back. So *validation is automatic*; the buttons exist to ask for something *on demand* (a verdict for a modal, or a run).
+
+**The chain for a button click:**
+
+```
+click -> window.parseAndValidate()          (index.html, assigned in setup.ts)
+      -> client.sendRequest('robo-ml/parseAndValidate', { uri })      [page]
+      -> connection.onRequest('robo-ml/parseAndValidate', handler)    [worker, main-browser.ts]
+         handler: wait for validation, read document.diagnostics
+      <- returns { ok, errors }  (plain JSON)
+      -> the page resolves the Promise, shows the modal
+```
+
+Minimal pair (the whole connection):
+
+```ts
+// page - setup.ts (setup(client, uri) receives both)
+win.parseAndValidate = async () => {
+    const res = await client.sendRequest('robo-ml/parseAndValidate', { uri });
+    // res.ok ? show #validModal : list res.errors in #errorModal
+};
+
+// worker - main-browser.ts, BEFORE startLanguageServer(shared)
+connection.onRequest('robo-ml/parseAndValidate', async ({ uri }: { uri: string }) => {
+    await shared.workspace.DocumentBuilder.waitUntil(DocumentState.Validated, URI.parse(uri));
+    const doc = shared.workspace.LangiumDocuments.getDocument(URI.parse(uri));
+    const errors = (doc?.diagnostics ?? []).filter(d => d.severity === 1);
+    return { ok: !!doc && errors.length === 0, errors: errors.map(d => ({ line: d.range.start.line + 1, message: d.message })) };
+});
+```
+
+Debugging tips: open the browser console and the *Network/Worker* console; log in the handler to check it is called; if `getDocument` returns `undefined`, the `uri` sent is not the one Monaco opened (print `[...shared.workspace.LangiumDocuments.all].map(d => d.uri.toString())`).
+
+Useful documentation:
+- [Langium - Generation in the Web](https://langium.org/docs/learn/minilogo/generation_in_the_web/) (the page that explains this setup; it points to the monaco-languageclient docs for the up-to-date version)
+- [Langium discussion #504 - handling custom LSP messages sent from the client](https://github.com/eclipse-langium/langium/discussions/504) (why register handlers before the server starts listening)
+- [TypeFox - Langium in the web browser](https://www.typefox.io/blog/langium-web-browser/) (language server in a Web Worker)
+- [langium-minilogo](https://github.com/TypeFox/langium-minilogo) (a complete example, with a web part)
+- [Language Server Protocol specification](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/) and [monaco-languageclient](https://github.com/TypeFox/monaco-languageclient) (the client library behind `getLanguageClient()`)
+
+#### From the hello example to a working interpreter (with type checking)
+
+The hello example only proves that a message can go round-trip. Before building on it, know its limits, then follow the steps below.
+
+**Limits of the hello example**
+- `sendNotification` is fire-and-forget: it never returns the server's answer. Use `client.sendRequest(method, params)` on the client and `connection.onRequest(method, handler)` on the server; the handler's return value is the answer.
+- If the client listens (`onNotification`) on the same method it sends, and the listener sends again, you get an infinite ping-pong. With requests there is no listener to write.
+- The server only knows which document you mean if you send its URI: `sendRequest('robo-ml/execute', { uri })`. The `uri` is already given to `setup(client, uri)`. On the server, `LangiumDocuments.getDocument(URI.parse(uri))` returns the document (or `undefined`).
+- Never send the AST or a class instance with back-references (`$container`, `Robot.scene`…): they are cyclic and lose their methods through JSON. Answer with plain data only.
+- In `getModelFromUri`, `a && b || c` treats a document that is not validated yet as valid. Call `await shared.workspace.DocumentBuilder.waitUntil(DocumentState.Validated, uri)` first, then check `document.diagnostics` for severity 1 (error).
+
+**Step 1 - Define the two requests (the whole client/server contract)**
+
+| Request (params `{ uri }`) | Server does | Answer (plain JSON) |
+|---|---|---|
+| `robo-ml/parseAndValidate` | wait for validation, collect errors | `{ ok, errors: [{ line, message }] }` |
+| `robo-ml/execute` | same check, then run the interpreter on the AST | `{ ok, errors, scene }` |
+
+The buttons of `index.html` call `window.parseAndValidate` / `window.execute`: make each one a `sendRequest`, then show the modal (errors) or call `setupSimulator(scene)` (success). Clear `win.entities` before each run, and do not assign `win.execute` twice.
+
+**Step 2 - Register the visitor services**
+- In `robo-ml-module.ts`, add a `visitors` section (the accept weaver, your type checker, your interpreter), as in the `RoboMlAddedServices` type.
+- Langium services are created lazily: if nothing uses `RoboMlAcceptWeaver`, its listener is never registered and nodes have no `accept` method. Access it once in `createRoboMlServices`.
+- If you change the grammar, run `npm run langium:generate` **then** `npm run langium:visitor`.
+- Every value the interpreter must see has to be a node. A data-type rule (like `SensorCall returns string`) gives no node: write `SensorCall: kind=('getDistance()' | 'getTimestamp()') ('in' unit=Unit)?;` instead.
+
+**Step 3 - Type checking = a validation visitor**
+1. Extend `RoboMlValidationVisitor` (generated). Each `visitX` returns the type of the node (`'number'`, `'bool'`, `undefined` if unknown) and reports errors with `this.validationAccept('error', message, { node })`.
+2. A parent must visit all its children (`visitRoboProgram` visits the entrypoint and every function, `visitBlock` every statement), otherwise those nodes are never checked.
+3. Register it with `registerVisitorAsValidator(services.visitors.YourTypeChecker, services)`. Errors then appear in the editor and in `document.diagnostics`, so Step 1 needs no extra code.
+4. Minimum rules: operand types per operator (`+ - * /` need numbers, `and or not` booleans, comparisons numbers); condition of `if`/`loop` is bool; initializer/assignment type = variable type; call arguments match parameters; `return` matches the function type; unresolved references (`ref` undefined) are skipped, Langium already reports them.
+
+**Step 4 - The interpreter = a visitor that runs the program**
+- Write a class implementing `RoboMlVisitor`. Expressions *return values*; statements *do effects*.
+- Environment: one `Map<node, value>` per function call, keyed by the declaration node (`VariableDeclStmt` or `Parameter`) given by `decl.ref`, not by name. A call creates a new map, binds parameters, runs the body, then drops it.
+- `return`: signal it (an exception or a returned marker) and catch it in the function call. Skip the rest of the block.
+- `loop`: add a maximum iteration count to avoid freezing the worker on an infinite loop.
+- Units: convert everything to one unit (e.g. mm) when visiting a number with `unit`; `Forward 30 in cm` gives 300.
+- Entry point: `visitRoboProgram` runs `entrypoint`; functions are only run when called.
+- Run it from the `execute` handler: `ast.accept(interpreter)`.
+
+**Step 5 - Drive the simulator and build the scene**
+- Create a `BaseScene`, give it to the interpreter, and map `Forward/Backward/Left/Right`, `Clock/CounterClock` and `setSpeed` to `Robot.move/side/turn` and `speed`.
+- Implement those `Robot` methods in `simulator/entities.ts`: update `pos`/`rad`, advance `scene.time` (duration = distance / speed), then `scene.timestamps.push(new Timestamp(scene.time, robot))`. The web animation replays these timestamps, so use one time unit (ms) everywhere.
+- `getDistance()` casts `robot.getRay()` against the entities (`intersect`) and keeps the nearest hit; `getTimestamp()` returns `scene.time`.
+- Before answering, convert the scene to plain data: remove the `scene` field of `Robot` and every `Timestamp`, and keep vectors as `{x, y}`.
+
+**Suggested order, testing each step in the browser**
+1. `parseAndValidate` as a request that returns errors (test with a typo).
+2. Type checker (test one bad program per rule).
+3. Interpreter on `setSpeed` + `Forward`, scene with 1 timestamp, check it moves.
+4. Variables, expressions, `if`/`loop`, then functions and `return`.
+5. Sensors and rotation, then the examples `square.robml` and `sensor.robml`.
 
 ### Compilation:
 
