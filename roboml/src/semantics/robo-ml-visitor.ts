@@ -106,333 +106,329 @@ export function registerVisitorAsValidator<T extends RoboMlValidationVisitor>(vi
 }
 
 
-/* Each concrete interfaces in the `ast.js` file have an equivalent generated class with the same properties but also with an `accept` method.
- * While the generated accept-weaver allows us to dynamically add the `accept` function to Langium's types, these classes allow it to exist statically, so we can take advantage of TypeScript's typing.
+/* Each concrete interfaces in the `ast.js` file have an equivalent generated type with the same properties but also with an `accept` method.
+ * While the generated accept-weaver allows us to dynamically add the `accept` function to Langium's types, these types allow it to exist statically, so we can take advantage of TypeScript's typing.
+ * The references are overrided to use the visitor types instead of the Langium interfaces/types.
  * Nevertheless, the two are strictly equivalent, and conversion from one to the other is made possible thanks to duck-typing.
  */
 
-export class Block implements ASTInterfaces.Block {
-    
-    constructor(public $type: 'Block', public $container: ElseIf | Entrypoint | FunctionDef | IfStmt | LoopStmt, public statements: Statement[]) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitBlock(this);
-    }
+type Acceptor = {
+    accept: (visitor: RoboMlVisitor) => any;
 }
 
-export class ElseIf implements ASTInterfaces.ElseIf {
-    
-    constructor(public $type: 'ElseIf', public $container: IfStmt, public condition: Expression, public thenBlock: Block) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitElseIf(this);
-    }
+function isAcceptor(node: unknown): node is Acceptor {
+    return typeof (node as any).accept === 'function';
 }
 
-export class Entrypoint implements ASTInterfaces.Entrypoint {
-    
-    constructor(public $type: 'Entrypoint', public $container: RoboProgram, public body: Block) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitEntrypoint(this);
-    }
+
+export type Block = Acceptor & Omit<ASTInterfaces.Block, '$container' | 'statements'> & {
+    $container: ElseIf | Entrypoint | FunctionDef | IfStmt | LoopStmt;
+    statements: Array<Statement>;
 }
 
-export class Expression implements ASTInterfaces.Expression {
-    
-    constructor(public $type: 'Expression' | 'BinaryOp' | 'ArithmeticOp' | 'ComparisonOp' | 'LogicOp' | 'LiteralExpression' | 'BooleanConst' | 'FunctionCall' | 'NumeralConst' | 'SensorFunctionCall' | 'VariableRef' | 'UnaryOp' | 'Not' | 'Opposite', public unit: Unit) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-    }
+export function isBlock(node: unknown): node is Block {
+    return ASTInterfaces.isBlock(node) && isAcceptor(node);
 }
 
-export class BinaryOp extends Expression implements ASTInterfaces.BinaryOp {
-    
-    constructor(public override $type: 'BinaryOp' | 'ArithmeticOp' | 'ComparisonOp' | 'LogicOp', public override unit: Unit, public left: Expression, public right: Expression) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-    }
+
+export type ElseIf = Acceptor & Omit<ASTInterfaces.ElseIf, '$container' | 'condition' | 'thenBlock'> & {
+    $container: IfStmt;
+    condition: Expression;
+    thenBlock: Block;
 }
 
-export class ArithmeticOp extends BinaryOp implements ASTInterfaces.ArithmeticOp {
-    
-    constructor(public override $type: 'ArithmeticOp', public override unit: Unit, public override left: Expression, public override right: Expression, public operator: ArithmeticOperator) {
-        super($type, unit, left, right);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitArithmeticOp(this);
-    }
+export function isElseIf(node: unknown): node is ElseIf {
+    return ASTInterfaces.isElseIf(node) && isAcceptor(node);
 }
 
-export class ComparisonOp extends BinaryOp implements ASTInterfaces.ComparisonOp {
-    
-    constructor(public override $type: 'ComparisonOp', public override unit: Unit, public override left: Expression, public override right: Expression, public operator: ComparisonOperator) {
-        super($type, unit, left, right);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitComparisonOp(this);
-    }
+
+export type Entrypoint = Acceptor & Omit<ASTInterfaces.Entrypoint, '$container' | 'body'> & {
+    $container: RoboProgram;
+    body: Block;
 }
 
-export class LogicOp extends BinaryOp implements ASTInterfaces.LogicOp {
-    
-    constructor(public override $type: 'LogicOp', public override unit: Unit, public override left: Expression, public override right: Expression, public operator: BooleanOperator) {
-        super($type, unit, left, right);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitLogicOp(this);
-    }
+export function isEntrypoint(node: unknown): node is Entrypoint {
+    return ASTInterfaces.isEntrypoint(node) && isAcceptor(node);
 }
 
-export class LiteralExpression extends Expression implements ASTInterfaces.LiteralExpression {
-    
-    constructor(public override $type: 'LiteralExpression' | 'BooleanConst' | 'FunctionCall' | 'NumeralConst' | 'SensorFunctionCall' | 'VariableRef', public override unit: Unit) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-    }
+
+export type Expression = Acceptor & Omit<ASTInterfaces.Expression, 'unit'> & {
+    unit: Unit;
 }
 
-export class BooleanConst extends LiteralExpression implements ASTInterfaces.BooleanConst {
-    
-    constructor(public override $type: 'BooleanConst', public override unit: Unit, public value: boolean) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitBooleanConst(this);
-    }
+export function isExpression(node: unknown): node is Expression {
+    return ASTInterfaces.isExpression(node) && isAcceptor(node);
 }
 
-export class FunctionCall extends LiteralExpression implements ASTInterfaces.FunctionCall {
-    
-    constructor(public override $type: 'FunctionCall', public override unit: Unit, public ref: Reference<FunctionDef>, public parameters: Expression[]) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitFunctionCall(this);
-    }
+
+export type BinaryOp = Acceptor & Omit<ASTInterfaces.BinaryOp, 'unit' | 'left' | 'right'> & {
+    unit: Unit;
+    left: Expression;
+    right: Expression;
 }
 
-export class NumeralConst extends LiteralExpression implements ASTInterfaces.NumeralConst {
-    
-    constructor(public override $type: 'NumeralConst', public override unit: Unit, public value: number) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitNumeralConst(this);
-    }
+export function isBinaryOp(node: unknown): node is BinaryOp {
+    return ASTInterfaces.isBinaryOp(node) && isAcceptor(node);
 }
 
-export class SensorFunctionCall extends LiteralExpression implements ASTInterfaces.SensorFunctionCall {
-    
-    constructor(public override $type: 'SensorFunctionCall', public override unit: Unit) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitSensorFunctionCall(this);
-    }
+
+export type ArithmeticOp = Acceptor & Omit<ASTInterfaces.ArithmeticOp, 'unit' | 'left' | 'right' | 'operator'> & {
+    unit: Unit;
+    left: Expression;
+    right: Expression;
+    operator: ArithmeticOperator;
 }
 
-export class VariableRef extends LiteralExpression implements ASTInterfaces.VariableRef {
-    
-    constructor(public override $type: 'VariableRef', public override unit: Unit, public decl: Reference<Variable>) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitVariableRef(this);
-    }
+export function isArithmeticOp(node: unknown): node is ArithmeticOp {
+    return ASTInterfaces.isArithmeticOp(node) && isAcceptor(node);
 }
 
-export class UnaryOp extends Expression implements ASTInterfaces.UnaryOp {
-    
-    constructor(public override $type: 'UnaryOp' | 'Not' | 'Opposite', public override unit: Unit, public expr: Expression) {
-        super($type, unit);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-    }
+
+export type ComparisonOp = Acceptor & Omit<ASTInterfaces.ComparisonOp, 'unit' | 'left' | 'right' | 'operator'> & {
+    unit: Unit;
+    left: Expression;
+    right: Expression;
+    operator: ComparisonOperator;
 }
 
-export class Not extends UnaryOp implements ASTInterfaces.Not {
-    
-    constructor(public override $type: 'Not', public override unit: Unit, public override expr: Expression) {
-        super($type, unit, expr);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitNot(this);
-    }
+export function isComparisonOp(node: unknown): node is ComparisonOp {
+    return ASTInterfaces.isComparisonOp(node) && isAcceptor(node);
 }
 
-export class Opposite extends UnaryOp implements ASTInterfaces.Opposite {
-    
-    constructor(public override $type: 'Opposite', public override unit: Unit, public override expr: Expression) {
-        super($type, unit, expr);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitOpposite(this);
-    }
+
+export type LogicOp = Acceptor & Omit<ASTInterfaces.LogicOp, 'unit' | 'left' | 'right' | 'operator'> & {
+    unit: Unit;
+    left: Expression;
+    right: Expression;
+    operator: BooleanOperator;
 }
 
-export class FunctionDef implements ASTInterfaces.FunctionDef {
-    
-    constructor(public $type: 'FunctionDef', public $container: RoboProgram, public name: string, public parameters: Variable[], public returnType: FunctionType, public body: Block) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitFunctionDef(this);
-    }
+export function isLogicOp(node: unknown): node is LogicOp {
+    return ASTInterfaces.isLogicOp(node) && isAcceptor(node);
 }
 
-export class RoboProgram implements ASTInterfaces.RoboProgram {
-    
-    constructor(public $type: 'RoboProgram', public entrypoint: Entrypoint, public defs: FunctionDef[]) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitRoboProgram(this);
-    }
+
+export type LiteralExpression = Acceptor & Omit<ASTInterfaces.LiteralExpression, 'unit'> & {
+    unit: Unit;
 }
 
-export class Statement implements ASTInterfaces.Statement {
-    
-    constructor(public $type: 'Statement' | 'FunctionCallStmt' | 'IfStmt' | 'LoopStmt' | 'MovementStmt' | 'ReturnStmt' | 'RotationStmt' | 'SetSpeedStmt' | 'VariableAffStmt') {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-    }
+export function isLiteralExpression(node: unknown): node is LiteralExpression {
+    return ASTInterfaces.isLiteralExpression(node) && isAcceptor(node);
 }
 
-export class FunctionCallStmt extends Statement implements ASTInterfaces.FunctionCallStmt {
-    
-    constructor(public override $type: 'FunctionCallStmt', public parameters: Expression[], public voidfct: Reference<FunctionDef>) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitFunctionCallStmt(this);
-    }
+
+export type BooleanConst = Acceptor & Omit<ASTInterfaces.BooleanConst, 'unit'> & {
+    unit: Unit;
 }
 
-export class IfStmt extends Statement implements ASTInterfaces.IfStmt {
-    
-    constructor(public override $type: 'IfStmt', public condition: Expression, public thenBlock: Block, public elseBlock: Block, public elseif: ElseIf[]) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitIfStmt(this);
-    }
+export function isBooleanConst(node: unknown): node is BooleanConst {
+    return ASTInterfaces.isBooleanConst(node) && isAcceptor(node);
 }
 
-export class LoopStmt extends Statement implements ASTInterfaces.LoopStmt {
-    
-    constructor(public override $type: 'LoopStmt', public condition: Expression, public block: Block) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitLoopStmt(this);
-    }
+
+export type FunctionCall = Acceptor & Omit<ASTInterfaces.FunctionCall, 'unit' | 'ref' | 'parameters'> & {
+    unit: Unit;
+    ref: Reference<FunctionDef>;
+    parameters: Array<Expression>;
 }
 
-export class MovementStmt extends Statement implements ASTInterfaces.MovementStmt {
-    
-    constructor(public override $type: 'MovementStmt', public direction: Direction, public expr: Expression) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitMovementStmt(this);
-    }
+export function isFunctionCall(node: unknown): node is FunctionCall {
+    return ASTInterfaces.isFunctionCall(node) && isAcceptor(node);
 }
 
-export class ReturnStmt extends Statement implements ASTInterfaces.ReturnStmt {
-    
-    constructor(public override $type: 'ReturnStmt', public expr: Expression) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitReturnStmt(this);
-    }
+
+export type NumeralConst = Acceptor & Omit<ASTInterfaces.NumeralConst, 'unit'> & {
+    unit: Unit;
 }
 
-export class RotationStmt extends Statement implements ASTInterfaces.RotationStmt {
-    
-    constructor(public override $type: 'RotationStmt', public rotation: RotationDirection, public degrees: Expression) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitRotationStmt(this);
-    }
+export function isNumeralConst(node: unknown): node is NumeralConst {
+    return ASTInterfaces.isNumeralConst(node) && isAcceptor(node);
 }
 
-export class SetSpeedStmt extends Statement implements ASTInterfaces.SetSpeedStmt {
-    
-    constructor(public override $type: 'SetSpeedStmt', public value: Expression) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitSetSpeedStmt(this);
-    }
+
+export type SensorFunctionCall = Acceptor & Omit<ASTInterfaces.SensorFunctionCall, 'unit'> & {
+    unit: Unit;
 }
 
-export class VariableAffStmt extends Statement implements ASTInterfaces.VariableAffStmt {
-    
-    constructor(public override $type: 'VariableAffStmt', public decl: Reference<Variable>, public expr: Expression) {
-        super($type);
-    }
-    
-    override accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitVariableAffStmt(this);
-    }
+export function isSensorFunctionCall(node: unknown): node is SensorFunctionCall {
+    return ASTInterfaces.isSensorFunctionCall(node) && isAcceptor(node);
 }
 
-export class Variable implements ASTInterfaces.Variable {
-    
-    constructor(public $type: 'Variable', public $container: FunctionDef, public name: string, public type: VarType, public value: VariableValue) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitVariable(this);
-    }
+
+export type VariableRef = Acceptor & Omit<ASTInterfaces.VariableRef, 'unit' | 'decl'> & {
+    unit: Unit;
+    decl: Reference<Variable>;
 }
 
-export class VariableValue implements ASTInterfaces.VariableValue {
-    
-    constructor(public $type: 'VariableValue', public $container: Variable, public value: Expression) {
-    }
-    
-     accept(visitor: RoboMlVisitor) : any {
-        return visitor.visitVariableValue(this);
-    }
+export function isVariableRef(node: unknown): node is VariableRef {
+    return ASTInterfaces.isVariableRef(node) && isAcceptor(node);
+}
+
+
+export type UnaryOp = Acceptor & Omit<ASTInterfaces.UnaryOp, 'unit' | 'expr'> & {
+    unit: Unit;
+    expr: Expression;
+}
+
+export function isUnaryOp(node: unknown): node is UnaryOp {
+    return ASTInterfaces.isUnaryOp(node) && isAcceptor(node);
+}
+
+
+export type Not = Acceptor & Omit<ASTInterfaces.Not, 'unit' | 'expr'> & {
+    unit: Unit;
+    expr: Expression;
+}
+
+export function isNot(node: unknown): node is Not {
+    return ASTInterfaces.isNot(node) && isAcceptor(node);
+}
+
+
+export type Opposite = Acceptor & Omit<ASTInterfaces.Opposite, 'unit' | 'expr'> & {
+    unit: Unit;
+    expr: Expression;
+}
+
+export function isOpposite(node: unknown): node is Opposite {
+    return ASTInterfaces.isOpposite(node) && isAcceptor(node);
+}
+
+
+export type FunctionDef = Acceptor & Omit<ASTInterfaces.FunctionDef, '$container' | 'parameters' | 'returnType' | 'body'> & {
+    $container: RoboProgram;
+    parameters: Array<Variable>;
+    returnType: FunctionType;
+    body: Block;
+}
+
+export function isFunctionDef(node: unknown): node is FunctionDef {
+    return ASTInterfaces.isFunctionDef(node) && isAcceptor(node);
+}
+
+
+export type RoboProgram = Acceptor & Omit<ASTInterfaces.RoboProgram, 'entrypoint' | 'defs'> & {
+    entrypoint: Entrypoint;
+    defs: Array<FunctionDef>;
+}
+
+export function isRoboProgram(node: unknown): node is RoboProgram {
+    return ASTInterfaces.isRoboProgram(node) && isAcceptor(node);
+}
+
+
+export type Statement = Acceptor & ASTInterfaces.Statement
+
+export function isStatement(node: unknown): node is Statement {
+    return ASTInterfaces.isStatement(node) && isAcceptor(node);
+}
+
+
+export type FunctionCallStmt = Acceptor & Omit<ASTInterfaces.FunctionCallStmt, 'parameters' | 'voidfct'> & {
+    parameters: Array<Expression>;
+    voidfct: Reference<FunctionDef>;
+}
+
+export function isFunctionCallStmt(node: unknown): node is FunctionCallStmt {
+    return ASTInterfaces.isFunctionCallStmt(node) && isAcceptor(node);
+}
+
+
+export type IfStmt = Acceptor & Omit<ASTInterfaces.IfStmt, 'condition' | 'thenBlock' | 'elseBlock' | 'elseif'> & {
+    condition: Expression;
+    thenBlock: Block;
+    elseBlock: Block;
+    elseif: Array<ElseIf>;
+}
+
+export function isIfStmt(node: unknown): node is IfStmt {
+    return ASTInterfaces.isIfStmt(node) && isAcceptor(node);
+}
+
+
+export type LoopStmt = Acceptor & Omit<ASTInterfaces.LoopStmt, 'condition' | 'block'> & {
+    condition: Expression;
+    block: Block;
+}
+
+export function isLoopStmt(node: unknown): node is LoopStmt {
+    return ASTInterfaces.isLoopStmt(node) && isAcceptor(node);
+}
+
+
+export type MovementStmt = Acceptor & Omit<ASTInterfaces.MovementStmt, 'direction' | 'expr'> & {
+    direction: Direction;
+    expr: Expression;
+}
+
+export function isMovementStmt(node: unknown): node is MovementStmt {
+    return ASTInterfaces.isMovementStmt(node) && isAcceptor(node);
+}
+
+
+export type ReturnStmt = Acceptor & Omit<ASTInterfaces.ReturnStmt, 'expr'> & {
+    expr: Expression;
+}
+
+export function isReturnStmt(node: unknown): node is ReturnStmt {
+    return ASTInterfaces.isReturnStmt(node) && isAcceptor(node);
+}
+
+
+export type RotationStmt = Acceptor & Omit<ASTInterfaces.RotationStmt, 'rotation' | 'degrees'> & {
+    rotation: RotationDirection;
+    degrees: Expression;
+}
+
+export function isRotationStmt(node: unknown): node is RotationStmt {
+    return ASTInterfaces.isRotationStmt(node) && isAcceptor(node);
+}
+
+
+export type SetSpeedStmt = Acceptor & Omit<ASTInterfaces.SetSpeedStmt, 'value'> & {
+    value: Expression;
+}
+
+export function isSetSpeedStmt(node: unknown): node is SetSpeedStmt {
+    return ASTInterfaces.isSetSpeedStmt(node) && isAcceptor(node);
+}
+
+
+export type VariableAffStmt = Acceptor & Omit<ASTInterfaces.VariableAffStmt, 'decl' | 'expr'> & {
+    decl: Reference<Variable>;
+    expr: Expression;
+}
+
+export function isVariableAffStmt(node: unknown): node is VariableAffStmt {
+    return ASTInterfaces.isVariableAffStmt(node) && isAcceptor(node);
+}
+
+
+export type Variable = Acceptor & Omit<ASTInterfaces.Variable, '$container' | 'type' | 'value'> & {
+    $container: FunctionDef;
+    type: VarType;
+    value: VariableValue;
+}
+
+export function isVariable(node: unknown): node is Variable {
+    return ASTInterfaces.isVariable(node) && isAcceptor(node);
+}
+
+
+export type VariableValue = Acceptor & Omit<ASTInterfaces.VariableValue, '$container' | 'value'> & {
+    $container: Variable;
+    value: Expression;
+}
+
+export function isVariableValue(node: unknown): node is VariableValue {
+    return ASTInterfaces.isVariableValue(node) && isAcceptor(node);
 }
 
 
 /*
  * Each union type in the `ast.js` file have an equivalent generated type but using the visitor classes instead of the Langium interfaces/types.
- * This type is used to propose the `accept` method of their generated classes.
+ * This type is used to propose the `accept` method of their generated types.
  */
-
 
 export type ArithmeticOperator = '+' | '-' | '*' | '/';
 

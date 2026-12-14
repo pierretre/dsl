@@ -28,6 +28,7 @@ export const executeClassic = async (htmlElement: HTMLElement) => {
     const userConfig = setupConfigClassic();
     const wrapper = new MonacoEditorLanguageClientWrapper();
     await wrapper.initAndStart(userConfig, htmlElement);
+
     const client = wrapper.getLanguageClient();
     if (!client) {
         throw new Error('Unable to obtain language client!');
