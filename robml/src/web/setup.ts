@@ -48,10 +48,21 @@ export function setup(client: MonacoLanguageClient, uri: string) {
         // }
     });
 
+    const parseAndValidate = (async (input: any) => {
+        console.log("parseAndValidate called with input=", input)
+    });
+
     const execute = (async (scene: Scene) => {
         setupSimulator(scene);
-
+        console.log("received the scene back into the client", scene)
     });
+
+
+    const hello = (async (person: string) => {
+        console.log(`Hello ${person}!`)
+    });
+
+
 
     function setupSimulator(scene: Scene) {
         const wideSide = Math.max(scene.size.x, scene.size.y);
@@ -95,11 +106,13 @@ export function setup(client: MonacoLanguageClient, uri: string) {
 
     // Listen to custom notifications coming from the server, here to call the "test" function
     // client.onNotification('custom/hello', hello);
+    client.onNotification('custom/parseAndValidate', parseAndValidate);
+    client.onNotification('custom/hello', hello);
     client.onNotification('custom/execute', execute);
 
     // win.parseAndValidate = () => client.sendNotification('custom/parseAndValidate');
-    win.parseAndValidate = () => client.sendNotification('custom/hello', { uri });
+    win.parseAndValidate = () => client.sendNotification('custom/parseAndValidate', { uri });
     // TODO : to adapt
-    win.execute = execute;
-    win.execute = typecheck;
+    win.execute = () => client.sendNotification('custom/execute', { uri });
+    // win.execute = typecheck;
 }

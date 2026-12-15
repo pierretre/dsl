@@ -1,3 +1,4 @@
+import { time } from "console";
 import { Robot, Timestamp } from "../web/simulator/entities.js";
 import { BaseScene, Scene } from "../web/simulator/scene.js";
 import {
@@ -26,22 +27,34 @@ import {
     VariableRef,
 } from "./robo-ml-visitor.js";
 
-type ValueNumber = number;
-type ValueBool = boolean;
-type SymbolTable = { parent: SymbolTable | undefined, symbols: { [key: string]: ValueNumber | ValueBool } };
+type SymbolTable = Map<string, number | boolean>;
+type FuncSignature = { params: FuncParam[], body: Block };
+type FuncParam = { name: string, value: number | boolean };
 
 export class RoboMlInterpreter implements RoboMlVisitor {
 
-    public scene: Scene;
+    private scene: Scene;
     private robot: Robot;
     private currentST: SymbolTable;
-
-    private perFctST: { [key: string]: SymbolTable } = {};
+    private stackST: SymbolTable[];
+    private buf = null;
+    private funcTable: Map<string, FuncSignature>;
 
     constructor() {
         this.scene = new BaseScene();
         this.robot = this.scene.robot;
-        this.currentST = { parent: undefined, symbols: {} }
+        this.currentST = new Map();
+        this.stackST = [];
+        this.funcTable = new Map();
+    }
+
+    interprete(model: RoboProgram) {
+        model.accept(this);
+        return this.scene;
+    }
+
+    private get lastTM(): number {
+        return this.scene.timestamps[this.scene.timestamps.length - 1].time;
     }
 
     visitRoboProgram(node: RoboProgram) {
@@ -50,116 +63,197 @@ export class RoboMlInterpreter implements RoboMlVisitor {
     }
 
     visitEntrypoint(node: Entrypoint) {
-        return `void entry() ${node.body.accept(this)}`;
+        node.body.accept(this);
+    }
+
+    visitFunctionDef(node: FunctionDef) {
+        const params = node.parameters.map(p => p.accept(this));
+        console.log("params for funcdef", node.name, params)
+        this.funcTable.set(node.name, { params: params, body: node.body });
+    }
+
+    visitParameter(node: Parameter) {
+        switch (node.type) {
+            case 'bool': return { name: node.name, value: false };
+            case 'number': return { name: node.name, value: 0 };
+        }
     }
 
     visitBlock(node: Block) {
-
-        // return `{\n${node.statements.map(s => this.indent(`${s.accept(this)}`)).join("\n")}\n}`;
+        node.statements.forEach(s => s.accept(this));
     }
 
     visitBinaryExpression(node: BinaryExpression) {
         const left = node.left.accept(this);
         const right = node.right.accept(this);
-        return `${left} ${node.operator} ${right}`;
+        switch (node.operator) {
+            case '*': return left * right;
+            case '/': return left / right;
+            case '+': return left + right;
+            case '-': return left - right;
+            case '%': return left % right;
+            case '<': return left < right;
+            case '<=': return left <= right;
+            case '>': return left > right;
+            case '>=': return left >= right;
+            case '==': return left == right;
+            case '!=': return left != right;
+        }
     }
 
     visitBoolLiteral(node: BoolLiteral) {
-        return node.value.toString();
+        return node.value === 'true';
     }
 
     visitCastExpression(node: CastExpression) {
         // default is mm
-        const val = node.expr.accept(this);
-        return `${val}${node.unit === 'cm' ? ' * 10' : ''}`;
+        return node.expr.accept(this) * (node.unit === 'cm' ? 10 : 1);
     }
 
     visitFunctionCall(node: FunctionCall) {
         const exprs = node.parameters.map(p => p.accept(this));
-        return `${node.ref.ref?.name}(${exprs.join(', ')});`
+        const funcName = node.ref.ref?.name;
+        if (funcName && this.funcTable.has(funcName)) {
+            this.stackST.push(this.currentST);
+            this.currentST = new Map();
+
+            const func = this.funcTable.get(funcName);
+            if (!func) {
+                throw new Error(`function ${funcName} could not be retrieved from func table!`);
+            }
+
+            if (exprs.length !== func.params.length) {
+                throw new Error(`call to function ${funcName} does not match arguments: expected ${func.params.length}, received ${exprs.length}`);
+            }
+
+            for (let i = 0; i < func.params.length; i++) {
+                const fp: FuncParam = func.params[i];
+                this.currentST.set(fp.name, exprs[i]);
+            }
+            func.body.accept(this);
+            this.currentST = this.stackST.pop() ?? new Map() // -> removes last function scope (symbol table)
+        }
+
+        if (this.buf !== null) {
+            const tmp = this.buf;
+            this.buf = null;
+            return tmp;
+        }
     }
 
     visitFunctionCallStmt(node: FunctionCallStmt) {
         const exprs = node.parameters.map(p => p.accept(this));
-        return `${node.voidfct.ref?.name}(${exprs.join(', ')});`
-    }
+        const funcName = node.voidfct.ref?.name;
+        if (funcName && this.funcTable.has(funcName)) {
+            console.log("Calling void fct", funcName)
+            this.stackST.push(this.currentST);
+            this.currentST = new Map();
 
-    visitFunctionDef(node: FunctionDef) {
-        const params = node.parameters.map(p => p.accept(this));
-        console.log(params)
-        this.perFctST[node.name] = { parent: undefined, symbols: {} };
-        this.currentST = this.perFctST[node.name];
+            const func = this.funcTable.get(funcName);
+            if (!func) {
+                throw new Error(`function ${funcName} could not be retrieved from func table!`);
+            }
 
-        node.parameters.map(p => p.accept(this));
-        // return `${this.typesTable[node.returnType]} ${node.name} (${}) ${node.body} `
+            if (exprs.length !== func.params.length) {
+                throw new Error(`call to function ${funcName} does not match arguments: expected ${func.params.length}, received ${exprs.length}`);
+            }
+
+            for (let i = 0; i < func.params.length; i++) {
+                const fp: FuncParam = func.params[i];
+                this.currentST.set(fp.name, exprs[i]);
+            }
+
+            func.body.accept(this);
+            this.currentST = this.stackST.pop() ?? new Map() // -> removes last function scope (symbol table)
+        }
     }
 
     visitIfStmt(node: IfStmt) {
-        let ifstmt = `if(${node.condition.accept(this)}) ${node.thenBlock.accept(this)}`;
-        if (node.elseBlock)
-            ifstmt += `\nelse ${node.elseBlock.accept(this)}`;
-        return ifstmt;
+        const cond = node.condition.accept(this);
+        if (cond === true) {
+            node.thenBlock.accept(this)
+        }
+        if (node.elseBlock) {
+            node.elseBlock.accept(this);
+        }
     }
 
     visitLoopStmt(node: LoopStmt) {
-        return `while(${node.condition.accept(this)}) ${node.block.accept(this)}`;
+        let cond = node.condition.accept(this);
+        while (cond === true) {
+            console.log("cond", cond)
+
+            node.block.accept(this);
+            cond = node.condition.accept(this)
+        }
     }
 
     visitMovementStmt(node: MovementStmt) {
-        const valMM: string = node.expr.accept(this);
-        return `move${node.direction}(${valMM}); `;
-
+        const dist: number = node.expr.accept(this) as number;
+        switch (node.direction) {
+            case 'Forward': this.robot.move(dist); break;
+            case 'Backward': this.robot.move(-dist); break;
+            case 'Left': this.robot.side(-dist); break;
+            case 'Right': this.robot.side(dist); break;
+        }
+        this.scene.timestamps.push(new Timestamp(this.lastTM + dist * 1000 / this.robot.speed, this.robot))
     }
 
     visitNumberLiteral(node: NumberLiteral) {
         return node.value;
     }
 
-    visitParameter(node: Parameter) {
-        switch (node.type) {
-            case 'bool': return [node.name, false];
-            case 'number': return [node.name, 0];
+    visitReturnStmt(node: ReturnStmt) {
+        if (node.expr) {
+            this.buf = node.expr.accept(this);
         }
     }
 
-    visitReturnStmt(node: ReturnStmt) {
-        return `return${node.expr ? ` ${node.expr.accept(this)}` : ''};`
-    }
-
     visitRotationStmt(node: RotationStmt) {
-        let deg = node.angle.accept(this);
-        return `rotate(${deg}, ${node.rotation === 'Counterclock'});`;
+        const angle = node.angle.accept(this);
+        switch (node.rotation) {
+            case 'Clock': this.robot.turn(angle); break;
+            case 'Counterclock': this.robot.turn(-angle); break;
+        }
+        this.scene.timestamps.push(new Timestamp(this.lastTM + angle * 1000 / this.robot.speed, this.robot))
     }
 
     visitSetSpeedStmt(node: SetSpeedStmt) {
         let mmPS = node.value.accept(this);
-        return `speedMMPS = ${mmPS};`;
+        this.robot.speed = mmPS;
     }
 
     visitUnaryExpression(node: UnaryExpression) {
         let val = node.operand.accept(this);
         switch (node.operator) {
-            case '-': return `-${val}`;
-            case 'not': return `!${val}`;
+            case 'not': return !val;
+            case '-': return -val;
             default: return val;
         }
     }
 
     visitVariableAffStmt(node: VariableAffStmt) {
-        return `${node.ref.ref?.name} = ${node.expr.accept(this)};`;
+        const varName = node.ref.ref?.name ?? "undefined";
+        if (!this.currentST.has(varName)) {
+            throw new Error(`var ${node.ref.ref?.name} not found in ST`)
+        }
+        this.currentST.set(varName, node.expr.accept(this));
     }
 
     visitVariableDeclStmt(node: VariableDeclStmt) {
-        // return `${this.typesTable[node.type]} ${node.name} = ${node.value.accept(this)};`;
+        this.currentST.set(node.name, node.value.accept(this));
     }
 
     visitVariableRef(node: VariableRef) {
-        return `${node.decl.ref?.name}`;
+        const varName = node.decl.ref?.name ?? "undefined";
+        if (!this.currentST.has(varName)) {
+            throw new Error(`var ${varName} not found in ST`)
+        }
+        return this.currentST.get(varName)
     }
 
     visitSensorCall(node: SensorCall) {
-        console.log(node.sensor, `${node.sensor.toString()}()`)
-        return `${node.sensor.toString()}()`
+        // TODO
     }
 
 }

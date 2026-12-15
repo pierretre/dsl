@@ -86,7 +86,7 @@ CastExpression infers Expression:
     PrimaryExpression ({infer CastExpression.expr=current} 'in' unit=Unit)*;
 
 FunctionCall:
-    ref=[FunctionDef:ID] ('(' (parameters+=Expression  ("," parameters+=Expression)*)? ')')
+    ref=[FunctionDef:ID] '(' (parameters+=Expression  ("," parameters+=Expression)*)? ')'
 ;
 
 SensorCall:
@@ -119,4 +119,4 @@ SetSpeedStmt:
     'setSpeed' '(' value=Expression ')';
 
 FunctionCallStmt:
-    voidfct=[FunctionDef:ID] ( '(' ( parameters+=Expression  ("," parameters+=Expression  )* ')')?);
+    voidfct=[FunctionDef:ID]  '(' ( parameters+=Expression  ("," parameters+=Expression  )*)? ')';
