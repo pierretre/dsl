@@ -1,133 +1,125 @@
 grammar RoboML
 
-import 'Terminals'
-import 'idm-types'
-import 'XMLType-types'
+terminal ID returns string:'^'? ('a' ..'z' | 'A' ..'Z' | '_' )('a' ..'z' | 'A' ..'Z' | '_' | '0' ..'9' )*;
+terminal NUMBER returns number: /[0-9]+(\.[0-9]+)?/;
+hidden terminal ML_COMMENT returns string: '//' !('\n' | '\r')*;
+hidden terminal SL_COMMENT returns string:'//'  !('\n' | '\r' )('\r'? '\n' )?;
+hidden terminal WS returns string:(' ' | '\t' | '\r' | '\n' )+;
 
-entry RoboProgram returns RoboProgram:
+VarType returns string:
+    'number' | 'bool';
+
+FunctionType returns string:
+    VarType | 'void';
+
+Unit returns string:
+    'mm' | 'cm';
+
+
+
+entry RoboProgram:
     entrypoint=Entrypoint   defs+=FunctionDef*
 ;
 
-Entrypoint returns Entrypoint:
-    {Entrypoint} 'let' 'void' 'entry' '()' body=Block
+Entrypoint:
+    'let' 'void' 'entry' '(' ')' body=Block
 ;
 
-FunctionDef returns FunctionDef:
+FunctionDef:
     'let' returnType=FunctionType name=ID ( '(' (parameters+=Parameter("," parameters+=Parameter  )* )? ')' ) body=Block
 ;
 
-Parameter returns VariableDeclStmt:
+Parameter:
     type=VarType name=ID;
 
-Block returns Block:
+Block:
     '{' statements+=Statement* '}';
 
-Statement returns Statement:
+Statement:
     (SetSpeedStmt | IfStmt | LoopStmt | VariableAffStmt | VariableDeclStmt | MovementStmt | RotationStmt | FunctionCallStmt | ReturnStmt)
 ;
 
-ReturnStmt returns ReturnStmt:
+ReturnStmt:
     'return' (expr=Expression)?;
 
-Expression returns Expression:
-    NumeralExpression | BooleanExpression;
+Expression:
+    OrExpression;
 
-NumeralExpression returns ArithmeticOp:
-    left=MultiplicativeExpression ({ArithmeticOp.left=current} operator=('+' | '-') right=MultiplicativeExpression)*;
+OrExpression infers Expression:
+    AndExpression ({infer BinaryExpression.left=current} operator='or' right=AndExpression)*;
 
-MultiplicativeExpression returns ArithmeticOp:
-    left=UnaryExpression ({ArithmeticOp.left=current} operator=('*' | '/') right=UnaryExpression)*;
+AndExpression infers Expression:
+    EqualityExpression ({infer BinaryExpression.left=current} operator='and' right=EqualityExpression)*;
 
-UnaryExpression returns Expression:
-    (Opposite | NumeralPrimaryExpression);
+EqualityExpression infers Expression:
+    ComparisonExpression ({infer BinaryExpression.left=current} operator=('==' | '!=') right=ComparisonExpression)*;
 
-Opposite returns Opposite:
-    '-' expr=NumeralPrimaryExpression;
+ComparisonExpression infers Expression:
+    AdditiveExpression ({infer BinaryExpression.left=current} operator=('<' | '<=' | '>' | '>=') right=AdditiveExpression)*;
 
-NumeralPrimaryExpression returns Expression:
-    NumeralConst | LiteralExpression;
+AdditiveExpression infers Expression:
+    MultiplicativeExpression ({infer BinaryExpression.left=current} operator=('+' | '-') right=MultiplicativeExpression)*;
 
-NumeralConst returns NumeralConst:
-    {NumeralConst} value=DOUBLE ('in' unit=Unit)?
+MultiplicativeExpression infers Expression:
+    UnaryExpression ({infer BinaryExpression.left=current} operator=('*' | '/' | '%') right=UnaryExpression)*;
+
+UnaryExpression infers Expression:
+    {infer UnaryExpression} operator=('not' | '-') operand=UnaryExpression
+    | PrimaryExpression
+    | CastExpression;
+
+PrimaryExpression infers Expression:
+    '(' Expression ')'
+    | Literal
+    | VariableRef
+    | FunctionCall
+    | SensorCall;
+
+Literal infers Expression:
+    NumberLiteral|BoolLiteral;
+
+NumberLiteral:
+    value=NUMBER;
+
+BoolLiteral:
+    value=('true'|'false');
+
+CastExpression infers Expression:
+    PrimaryExpression ({infer CastExpression.expr=current} 'in' unit=Unit)*;
+
+FunctionCall:
+    ref=[FunctionDef:ID] ('(' (parameters+=Expression  ("," parameters+=Expression)*)? ')')
 ;
 
-SensorFunctionCall returns SensorFunctionCall:
-    {SensorFunctionCall} ('getDistance()' | 'getTimestamp()') ('in' unit=Unit)?
+SensorCall returns string:
+    ('getDistance()' | 'getTimestamp()')
 ;
 
-BooleanExpression returns LogicOp:
-    left=AndExpression ({LogicOp.left=current} operator='or' right=AndExpression)*
-;
-
-AndExpression returns LogicOp:
-    left=ComparisonExpression ({LogicOp.left=current} operator='and' right=ComparisonExpression)*
-;
-
-ComparisonExpression returns ComparisonOp:
-    (left=NumeralPrimaryExpression (operator=ComparisonOperator right=NumeralPrimaryExpression)?) | BooleanPrimaryExpression
-;
-
-BooleanPrimaryExpression returns Expression:
-    BooleanConst | LiteralExpression
-;
-
-BooleanConst returns BooleanConst:
-    {BooleanConst} value=BOOLEAN;
-
-Not returns Not:
-    'not' expr=BooleanPrimaryExpression;
-
-LiteralExpression returns Expression:
-    VariableRef | FunctionCall | Not | '(' Expression ')' | SensorFunctionCall
-;
-
-FunctionCall returns FunctionCall:
-    ref=[FunctionDef:ID] ( '()' | '(' parameters+=Expression  ("," parameters+=Expression  )* ')')
-;
-
-VariableRef returns VariableRef:
+VariableRef:
     decl=[VariableDeclStmt:ID]
 ;
 
-IfStmt returns IfStmt:
-    'if' condition=BooleanExpression 'then' thenBlock=Block ( 'else' elseBlock=Block)?
+IfStmt:
+    'if' condition=Expression 'then' thenBlock=Block ( 'else' elseBlock=Block)?
 ;
 
-LoopStmt returns LoopStmt:
-    'loop' condition=BooleanExpression block=Block;
+LoopStmt:
+    'loop' condition=Expression block=Block;
 
-VariableDeclStmt returns VariableDeclStmt:
+VariableDeclStmt:
     'var' type=VarType name=ID '=' value=Expression;
 
-VariableAffStmt returns VariableAffStmt:
-    {VariableAffStmt} decl=[VariableDeclStmt:ID] '=' expr=Expression;
+VariableAffStmt:
+    ref=[VariableDeclStmt:ID] '=' expr=Expression;
 
-MovementStmt returns MovementStmt:
-    direction=Direction expr=Expression;
+MovementStmt:
+    direction=('Forward' | 'Backward' | 'Left' | 'Right') expr=Expression;
 
-RotationStmt returns RotationStmt:
-    rotation=RotationDirection degrees=Expression;
+RotationStmt:
+    rotation=('Clock'|'Counterclock') degrees=Expression;
 
-SetSpeedStmt returns SetSpeedStmt:
+SetSpeedStmt:
     'setSpeed(' value=Expression ')';
 
-FunctionCallStmt returns FunctionCallStmt:
-    {FunctionCallStmt} voidfct=[FunctionDef:ID] ( '(' ( parameters+=Expression  ("," parameters+=Expression  )* ')')?);
-
-Unit returns Unit:
-    'mm' | 'cm';
-
-ComparisonOperator returns ComparisonOperator:
-    '<' | '<=' | '==' | '>=' | '>' | '!=';
-
-VarType returns VarType:
-    'number' | 'bool';
-
-Direction returns Direction:
-    'Forward' | 'Backward' | 'Left' | 'Right';
-
-RotationDirection returns RotationDirection:
-    'Clock' | 'CounterClock';
-
-FunctionType returns FunctionType:
-    VarType | 'void';
+FunctionCallStmt:
+    voidfct=[FunctionDef:ID] ( '(' ( parameters+=Expression  ("," parameters+=Expression  )* ')')?);

@@ -22,31 +22,28 @@ type Weaver = {
 export class RoboMlAcceptWeaver {
     
     private readonly checks: Weaver = {
+        BinaryExpression: this.weaveBinaryExpression,
         Block: this.weaveBlock,
-        ElseIf: this.weaveElseIf,
+        BoolLiteral: this.weaveBoolLiteral,
+        CastExpression: this.weaveCastExpression,
         Entrypoint: this.weaveEntrypoint,
-        ArithmeticOp: this.weaveArithmeticOp,
-        ComparisonOp: this.weaveComparisonOp,
-        LogicOp: this.weaveLogicOp,
-        BooleanConst: this.weaveBooleanConst,
         FunctionCall: this.weaveFunctionCall,
-        NumeralConst: this.weaveNumeralConst,
-        SensorFunctionCall: this.weaveSensorFunctionCall,
-        VariableRef: this.weaveVariableRef,
-        Not: this.weaveNot,
-        Opposite: this.weaveOpposite,
-        FunctionDef: this.weaveFunctionDef,
-        RoboProgram: this.weaveRoboProgram,
         FunctionCallStmt: this.weaveFunctionCallStmt,
+        FunctionDef: this.weaveFunctionDef,
         IfStmt: this.weaveIfStmt,
         LoopStmt: this.weaveLoopStmt,
         MovementStmt: this.weaveMovementStmt,
+        NumberLiteral: this.weaveNumberLiteral,
+        Parameter: this.weaveParameter,
         ReturnStmt: this.weaveReturnStmt,
+        RoboProgram: this.weaveRoboProgram,
         RotationStmt: this.weaveRotationStmt,
+        SensorCall: this.weaveSensorCall,
         SetSpeedStmt: this.weaveSetSpeedStmt,
+        UnaryExpression: this.weaveUnaryExpression,
         VariableAffStmt: this.weaveVariableAffStmt,
-        Variable: this.weaveVariable,
-        VariableValue: this.weaveVariableValue
+        VariableDeclStmt: this.weaveVariableDeclStmt,
+        VariableRef: this.weaveVariableRef
     };
 
     private readonly cache: ContextCache<AstNode, string, void>;
@@ -70,68 +67,36 @@ export class RoboMlAcceptWeaver {
     }
 
     
+    weaveBinaryExpression(node : InterfaceAST.BinaryExpression) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitBinaryExpression(node as unknown as ClassAST.BinaryExpression); }
+    }
+    
     weaveBlock(node : InterfaceAST.Block) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitBlock(node as unknown as ClassAST.Block); }
     }
     
-    weaveElseIf(node : InterfaceAST.ElseIf) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitElseIf(node as unknown as ClassAST.ElseIf); }
+    weaveBoolLiteral(node : InterfaceAST.BoolLiteral) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitBoolLiteral(node as unknown as ClassAST.BoolLiteral); }
+    }
+    
+    weaveCastExpression(node : InterfaceAST.CastExpression) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitCastExpression(node as unknown as ClassAST.CastExpression); }
     }
     
     weaveEntrypoint(node : InterfaceAST.Entrypoint) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitEntrypoint(node as unknown as ClassAST.Entrypoint); }
     }
     
-    weaveArithmeticOp(node : InterfaceAST.ArithmeticOp) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitArithmeticOp(node as unknown as ClassAST.ArithmeticOp); }
-    }
-    
-    weaveComparisonOp(node : InterfaceAST.ComparisonOp) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitComparisonOp(node as unknown as ClassAST.ComparisonOp); }
-    }
-    
-    weaveLogicOp(node : InterfaceAST.LogicOp) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitLogicOp(node as unknown as ClassAST.LogicOp); }
-    }
-    
-    weaveBooleanConst(node : InterfaceAST.BooleanConst) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitBooleanConst(node as unknown as ClassAST.BooleanConst); }
-    }
-    
     weaveFunctionCall(node : InterfaceAST.FunctionCall) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitFunctionCall(node as unknown as ClassAST.FunctionCall); }
     }
     
-    weaveNumeralConst(node : InterfaceAST.NumeralConst) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitNumeralConst(node as unknown as ClassAST.NumeralConst); }
-    }
-    
-    weaveSensorFunctionCall(node : InterfaceAST.SensorFunctionCall) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitSensorFunctionCall(node as unknown as ClassAST.SensorFunctionCall); }
-    }
-    
-    weaveVariableRef(node : InterfaceAST.VariableRef) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitVariableRef(node as unknown as ClassAST.VariableRef); }
-    }
-    
-    weaveNot(node : InterfaceAST.Not) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitNot(node as unknown as ClassAST.Not); }
-    }
-    
-    weaveOpposite(node : InterfaceAST.Opposite) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitOpposite(node as unknown as ClassAST.Opposite); }
+    weaveFunctionCallStmt(node : InterfaceAST.FunctionCallStmt) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitFunctionCallStmt(node as unknown as ClassAST.FunctionCallStmt); }
     }
     
     weaveFunctionDef(node : InterfaceAST.FunctionDef) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitFunctionDef(node as unknown as ClassAST.FunctionDef); }
-    }
-    
-    weaveRoboProgram(node : InterfaceAST.RoboProgram) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitRoboProgram(node as unknown as ClassAST.RoboProgram); }
-    }
-    
-    weaveFunctionCallStmt(node : InterfaceAST.FunctionCallStmt) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitFunctionCallStmt(node as unknown as ClassAST.FunctionCallStmt); }
     }
     
     weaveIfStmt(node : InterfaceAST.IfStmt) : void {
@@ -146,28 +111,48 @@ export class RoboMlAcceptWeaver {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitMovementStmt(node as unknown as ClassAST.MovementStmt); }
     }
     
+    weaveNumberLiteral(node : InterfaceAST.NumberLiteral) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitNumberLiteral(node as unknown as ClassAST.NumberLiteral); }
+    }
+    
+    weaveParameter(node : InterfaceAST.Parameter) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitParameter(node as unknown as ClassAST.Parameter); }
+    }
+    
     weaveReturnStmt(node : InterfaceAST.ReturnStmt) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitReturnStmt(node as unknown as ClassAST.ReturnStmt); }
+    }
+    
+    weaveRoboProgram(node : InterfaceAST.RoboProgram) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitRoboProgram(node as unknown as ClassAST.RoboProgram); }
     }
     
     weaveRotationStmt(node : InterfaceAST.RotationStmt) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitRotationStmt(node as unknown as ClassAST.RotationStmt); }
     }
     
+    weaveSensorCall(node : InterfaceAST.SensorCall) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitSensorCall(node as unknown as ClassAST.SensorCall); }
+    }
+    
     weaveSetSpeedStmt(node : InterfaceAST.SetSpeedStmt) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitSetSpeedStmt(node as unknown as ClassAST.SetSpeedStmt); }
+    }
+    
+    weaveUnaryExpression(node : InterfaceAST.UnaryExpression) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitUnaryExpression(node as unknown as ClassAST.UnaryExpression); }
     }
     
     weaveVariableAffStmt(node : InterfaceAST.VariableAffStmt) : void {
         (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitVariableAffStmt(node as unknown as ClassAST.VariableAffStmt); }
     }
     
-    weaveVariable(node : InterfaceAST.Variable) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitVariable(node as unknown as ClassAST.Variable); }
+    weaveVariableDeclStmt(node : InterfaceAST.VariableDeclStmt) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitVariableDeclStmt(node as unknown as ClassAST.VariableDeclStmt); }
     }
     
-    weaveVariableValue(node : InterfaceAST.VariableValue) : void {
-        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitVariableValue(node as unknown as ClassAST.VariableValue); }
+    weaveVariableRef(node : InterfaceAST.VariableRef) : void {
+        (<any> node).accept = (visitor: RoboMlVisitor) => { return visitor.visitVariableRef(node as unknown as ClassAST.VariableRef); }
     }
     
 }

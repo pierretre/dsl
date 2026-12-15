@@ -22,7 +22,9 @@
     },
     "include": [
         "src/**/*.ts",
-        "test/**/*.ts"
+        "test/**/*.ts",
+        "../robml/src/semantics/interpreter.ts",
+        "../robml/src/semantics/compiler.ts"
     ],
     "exclude": [
         "node_modules"

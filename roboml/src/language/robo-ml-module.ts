@@ -3,7 +3,8 @@ import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModul
 import { RoboMLGeneratedModule, RoboMlGeneratedSharedModule } from './generated/module.js';
 import { RoboMlValidator, registerValidationChecks } from './robo-ml-validator.js';
 import { RoboMlAcceptWeaver } from '../semantics/robo-ml-accept-weaver.js';
-import { RoboMlInterpreter } from '../semantics/interpreter.js';
+import { RoboMlInterpreter } from '../../../robml/src/semantics/interpreter.js';
+import { RoboMlCompiler } from '../../../robml/src/semantics/compiler.js';
 import { registerVisitorAsValidator } from '../semantics/robo-ml-visitor.js';
 
 /**
@@ -16,6 +17,7 @@ export type RoboMlAddedServices = {
     visitors: {
         RoboMlAcceptWeaver: RoboMlAcceptWeaver,
         RoboMlInterpreter: RoboMlInterpreter,
+        RoboMlCompiler: RoboMlCompiler,
     }
 }
 
@@ -37,6 +39,7 @@ export const RoboMlModule: Module<RoboMlServices, PartialLangiumServices & RoboM
     visitors: {
         RoboMlAcceptWeaver: (services) => new RoboMlAcceptWeaver(services),
         RoboMlInterpreter: () => new RoboMlInterpreter(),
+        RoboMlCompiler: () => new RoboMlCompiler(),
     }
 };
 

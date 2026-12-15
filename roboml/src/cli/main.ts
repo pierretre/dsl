@@ -44,6 +44,23 @@ export const parseAndValidate = async (fileName: string): Promise<void> => {
     }
 };
 
+export const compile = async (fileName: string): Promise<void> => {
+    // retrieve the services for our language
+    const services = createRoboMlServices(NodeFileSystem).RoboMl;
+    // extract a document for our program
+    const document = await extractDocument(fileName, services);
+    // extract the parse result details
+    const parseResult = document.parseResult;
+    // verify no lexer, parser, or general diagnostic errors show up
+    if (parseResult.lexerErrors.length === 0 &&
+        parseResult.parserErrors.length === 0
+    ) {
+        // services.RoboMlCompiler.visitRoboProgram(parseResult.model)
+    } else {
+        console.log(chalk.red(`Failed to parse and validate ${fileName}!`));
+    }
+}
+
 export type GenerateOptions = {
     destination?: string;
 }
@@ -64,6 +81,12 @@ export default function (): void {
         .command('parseAndValidate')
         .argument('<file>', 'Source file to parse & validate (ending in ${fileExtensions})')
         .description('Indicates where a program parses & validates successfully, but produces no output code')
+        .action(parseAndValidate) // we'll need to implement this function
+
+    program
+        .command('compile')
+        .argument('<file>', 'Source file to parse & validate (ending in ${fileExtensions})')
+        .description('Compiles a program to arduino code.')
         .action(parseAndValidate) // we'll need to implement this function
 
     program.parse(process.argv);

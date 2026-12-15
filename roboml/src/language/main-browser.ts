@@ -24,7 +24,6 @@ function getModelFromUri(uri: string): RoboProgram | undefined {
 }
 
 function execute(uri: string) {
-    console.log("rec oya")
     const model = getModelFromUri(uri) as RoboProgram;
     const interpreter = RoboMl.visitors.RoboMlInterpreter;
     interpreter.visitRoboProgram(model);
@@ -32,6 +31,10 @@ function execute(uri: string) {
     connection.sendNotification("custom/result", interpreter.scene);
 }
 
-connection.onNotification("custom/validate", (uri: string) => connection.sendNotification("custom/validate", getModelFromUri(uri)));
+connection.onNotification("custom/parseAndValidate", (uri: string) => connection.sendNotification("custom/validate", getModelFromUri(uri)));
+connection.onNotification("custom/hello", (uri: string) => {
+    console.log("main-browser receiveed 'custom/hello' with uri=" + uri)
+    connection.sendNotification("custom/hello", getModelFromUri(uri))
+});
 connection.onNotification("custom/execute", (uri) => execute(uri));
 
