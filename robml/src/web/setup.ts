@@ -53,8 +53,13 @@ export function setup(client: MonacoLanguageClient, uri: string) {
     });
 
     const execute = (async (scene: Scene) => {
-        setupSimulator(scene);
-        console.log("received the scene back into the client", scene)
+        console.log("call back execute")
+        if (!win.scene) {
+            setupSimulator(scene);
+            win.scene = scene;
+        } else {
+            win.scene.timestamps.push(...scene.timestamps.slice(1));
+        }
     });
 
 
@@ -113,6 +118,11 @@ export function setup(client: MonacoLanguageClient, uri: string) {
     // win.parseAndValidate = () => client.sendNotification('custom/parseAndValidate');
     win.parseAndValidate = () => client.sendNotification('custom/parseAndValidate', { uri });
     // TODO : to adapt
-    win.execute = () => client.sendNotification('custom/execute', { uri });
+    win.execute = () => {
+        win.scene = undefined;
+        win.entities = [];
+        win.resetSimulation();
+        client.sendNotification('custom/execute', { uri })
+    };
     // win.execute = typecheck;
 }

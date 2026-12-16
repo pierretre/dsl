@@ -1,0 +1,15 @@
+let void entry () {
+    setSpeed(150 in mm) // distance per second (here 150mm/s)
+    var number result = fact(4) // 4! = 24
+    Forward result in cm // the robot moves 24 cm: the distance is the result
+    Clock 90
+    Forward fact(3) in cm // 3! = 6 cm
+}
+
+let number fact(number n) {
+    if n <= 1 then {
+        return 1
+    } else {
+        return n * fact(n - 1)
+    }
+}

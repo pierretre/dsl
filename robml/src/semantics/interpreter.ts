@@ -28,8 +28,8 @@ import {
 } from "./robo-ml-visitor.js";
 
 type SymbolTable = Map<string, number | boolean>;
-type FuncSignature = { params: FuncParam[], body: Block };
-type FuncParam = { name: string, value: number | boolean };
+type FuncSignature = { params: Variable[], body: Block };
+type Variable = { name: string, value: number | boolean };
 
 export class RoboMlInterpreter implements RoboMlVisitor {
 
@@ -39,6 +39,7 @@ export class RoboMlInterpreter implements RoboMlVisitor {
     private stackST: SymbolTable[];
     private buf = null;
     private funcTable: Map<string, FuncSignature>;
+    private sceneCallback: ((scene: Scene) => void) | undefined = undefined;
 
     constructor() {
         this.scene = new BaseScene();
@@ -48,9 +49,20 @@ export class RoboMlInterpreter implements RoboMlVisitor {
         this.funcTable = new Map();
     }
 
-    interprete(model: RoboProgram) {
+    interprete(model: RoboProgram, sceneCallback: (scene: Scene) => void) {
+
+        this.sceneCallback = sceneCallback;
         model.accept(this);
         return this.scene;
+    }
+
+    private registerScene(offset: number) {
+        this.scene.timestamps.push(new Timestamp(this.lastTM + offset, this.robot));
+        if (this.scene.timestamps.length > 10 && this.sceneCallback !== undefined) {
+            console.log("flushing")
+            this.sceneCallback(this.scene)
+            this.scene.timestamps = this.scene.timestamps.slice(-1);
+        }
     }
 
     private get lastTM(): number {
@@ -127,7 +139,7 @@ export class RoboMlInterpreter implements RoboMlVisitor {
             }
 
             for (let i = 0; i < func.params.length; i++) {
-                const fp: FuncParam = func.params[i];
+                const fp: Variable = func.params[i];
                 this.currentST.set(fp.name, exprs[i]);
             }
             func.body.accept(this);
@@ -143,9 +155,8 @@ export class RoboMlInterpreter implements RoboMlVisitor {
 
     visitFunctionCallStmt(node: FunctionCallStmt) {
         const exprs = node.parameters.map(p => p.accept(this));
-        const funcName = node.voidfct.ref?.name;
+        const funcName = node.ref.ref?.name;
         if (funcName && this.funcTable.has(funcName)) {
-            console.log("Calling void fct", funcName)
             this.stackST.push(this.currentST);
             this.currentST = new Map();
 
@@ -159,7 +170,7 @@ export class RoboMlInterpreter implements RoboMlVisitor {
             }
 
             for (let i = 0; i < func.params.length; i++) {
-                const fp: FuncParam = func.params[i];
+                const fp: Variable = func.params[i];
                 this.currentST.set(fp.name, exprs[i]);
             }
 
@@ -181,8 +192,6 @@ export class RoboMlInterpreter implements RoboMlVisitor {
     visitLoopStmt(node: LoopStmt) {
         let cond = node.condition.accept(this);
         while (cond === true) {
-            console.log("cond", cond)
-
             node.block.accept(this);
             cond = node.condition.accept(this)
         }
@@ -196,7 +205,7 @@ export class RoboMlInterpreter implements RoboMlVisitor {
             case 'Left': this.robot.side(-dist); break;
             case 'Right': this.robot.side(dist); break;
         }
-        this.scene.timestamps.push(new Timestamp(this.lastTM + dist * 1000 / this.robot.speed, this.robot))
+        this.registerScene(dist * 1000 / this.robot.speed);
     }
 
     visitNumberLiteral(node: NumberLiteral) {
@@ -215,7 +224,7 @@ export class RoboMlInterpreter implements RoboMlVisitor {
             case 'Clock': this.robot.turn(angle); break;
             case 'Counterclock': this.robot.turn(-angle); break;
         }
-        this.scene.timestamps.push(new Timestamp(this.lastTM + angle * 1000 / this.robot.speed, this.robot))
+        this.registerScene(angle * 1000 / this.robot.speed);
     }
 
     visitSetSpeedStmt(node: SetSpeedStmt) {

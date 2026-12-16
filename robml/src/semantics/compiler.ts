@@ -1,4 +1,4 @@
-import { BinaryExpression, Block, BoolLiteral, CastExpression, Entrypoint, FunctionCall, FunctionCallStmt, FunctionDef, IfStmt, LoopStmt, MovementStmt, NumberLiteral, Parameter, ReturnStmt, RoboMlVisitor, RoboProgram, RotationStmt, SensorCall, SetSpeedStmt, UnaryExpression, VariableAffStmt, VariableDeclStmt, VariableRef } from "./robo-ml-visitor.js";
+import { BinaryExpression, Block, BoolLiteral, CastExpression, Entrypoint, FunctionCall, FunctionCallStmt, FunctionDef, IfStmt, LoopStmt, MovementStmt, NumberLiteral, ReturnStmt, RoboMlVisitor, RoboProgram, RotationStmt, SensorCall, SetSpeedStmt, UnaryExpression, Parameter, VariableAffStmt, VariableDeclStmt, VariableRef } from "./robo-ml-visitor.js";
 
 export class RoboMlCompiler implements RoboMlVisitor {
 
@@ -132,21 +132,21 @@ void setup() {
     visitCastExpression(node: CastExpression) {
         // default is mm
         const val = node.expr.accept(this);
-        return `${val}${node.unit === 'cm' ? ' * 10' : ''}`;
+        return node.unit === 'cm' ? `(${val} * 10)` : val;
     }
 
     visitFunctionCall(node: FunctionCall) {
         const exprs = node.parameters.map(p => p.accept(this));
-        return `${node.ref.ref?.name}(${exprs.join(', ')});`
+        return `${node.ref.ref?.name}(${exprs.join(', ')})`
     }
 
     visitFunctionCallStmt(node: FunctionCallStmt) {
         const exprs = node.parameters.map(p => p.accept(this));
-        return `${node.voidfct.ref?.name}(${exprs.join(', ')});`
+        return `${node.ref.ref?.name}(${exprs.join(', ')});`
     }
 
     visitFunctionDef(node: FunctionDef) {
-        return `${this.typesTable[node.returnType]} ${node.name} (${node.parameters.forEach(p => p.accept(this))}) ${node.body} `
+        return `${this.typesTable[node.returnType]} ${node.name} (${node.parameters.map(p => p.accept(this)).join(', ')}) ${node.body.accept(this)}`
     }
 
     visitIfStmt(node: IfStmt) {

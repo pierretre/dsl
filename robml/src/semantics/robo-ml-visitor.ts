@@ -167,9 +167,9 @@ export function isFunctionCall(node: unknown): node is FunctionCall {
 }
 
 
-export type FunctionCallStmt = Acceptor & Omit<ASTInterfaces.FunctionCallStmt, '$container' | 'voidfct' | 'parameters'> & {
+export type FunctionCallStmt = Acceptor & Omit<ASTInterfaces.FunctionCallStmt, '$container' | 'ref' | 'parameters'> & {
     $container: Block;
-    voidfct: Reference<FunctionDef>;
+    ref: Reference<FunctionDef>;
     parameters: Array<Expression>;
 }
 
@@ -303,7 +303,7 @@ export function isUnaryExpression(node: unknown): node is UnaryExpression {
 
 export type VariableAffStmt = Acceptor & Omit<ASTInterfaces.VariableAffStmt, '$container' | 'ref' | 'expr'> & {
     $container: Block;
-    ref: Reference<VariableDeclStmt>;
+    ref: Reference<Variable>;
     expr: Expression;
 }
 
@@ -325,7 +325,7 @@ export function isVariableDeclStmt(node: unknown): node is VariableDeclStmt {
 
 export type VariableRef = Acceptor & Omit<ASTInterfaces.VariableRef, '$container' | 'decl'> & {
     $container: BinaryExpression | CastExpression | FunctionCall | FunctionCallStmt | IfStmt | LoopStmt | MovementStmt | ReturnStmt | RotationStmt | SetSpeedStmt | UnaryExpression | VariableAffStmt | VariableDeclStmt;
-    decl: Reference<VariableDeclStmt>;
+    decl: Reference<Variable>;
 }
 
 export function isVariableRef(node: unknown): node is VariableRef {
@@ -353,5 +353,11 @@ export function isStatement(node: unknown): node is Statement {
 }
 
 export type Unit = 'mm' | 'cm';
+
+export type Variable = VariableDeclStmt | Parameter;
+
+export function isVariable(node: unknown): node is Variable {
+    return ASTInterfaces.isVariable(node) && isAcceptor(node);
+}
 
 export type VarType = 'number' | 'bool';

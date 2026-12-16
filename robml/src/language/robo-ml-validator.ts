@@ -144,10 +144,10 @@ export class RoboMlValidator {
 
         block.statements.forEach(stmt => {
             if (isFunctionCallStmt(stmt)) {
-                const funcDef = functionMap.get(stmt.voidfct?.ref?.name || "");
+                const funcDef = functionMap.get(stmt.ref?.ref?.name || "");
 
                 if (!funcDef) {
-                    accept("error", `Function '${stmt.voidfct?.ref?.name}' is not defined.`, { node: stmt });
+                    accept("error", `Function '${stmt.ref?.ref?.name}' is not defined.`, { node: stmt });
                     return;
                 }
 

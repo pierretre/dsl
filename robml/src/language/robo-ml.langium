@@ -93,7 +93,7 @@ SensorCall:
     sensor=('getDistance' | 'getTimestamp') '(' ')';
 
 VariableRef:
-    decl=[VariableDeclStmt:ID]
+    decl=[Variable:ID]
 ;
 
 IfStmt:
@@ -106,8 +106,10 @@ LoopStmt:
 VariableDeclStmt:
     'var' type=VarType name=ID '=' value=Expression;
 
+type Variable = VariableDeclStmt | Parameter;
+
 VariableAffStmt:
-    ref=[VariableDeclStmt:ID] '=' expr=Expression;
+    ref=[Variable:ID] '=' expr=Expression;
 
 MovementStmt:
     direction=('Forward' | 'Backward' | 'Left' | 'Right') expr=Expression;
@@ -119,4 +121,4 @@ SetSpeedStmt:
     'setSpeed' '(' value=Expression ')';
 
 FunctionCallStmt:
-    voidfct=[FunctionDef:ID]  '(' ( parameters+=Expression  ("," parameters+=Expression  )*)? ')';
+    ref=[FunctionDef:ID]  '(' ( parameters+=Expression  ("," parameters+=Expression  )*)? ')';

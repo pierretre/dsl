@@ -3,6 +3,7 @@ import { startLanguageServer } from 'langium/lsp';
 import { BrowserMessageReader, BrowserMessageWriter, createConnection } from 'vscode-languageserver/browser.js';
 import { createRoboMlServices } from './robo-ml-module.js';
 import { RoboProgram } from '../semantics/robo-ml-visitor.js';
+import { Scene } from '../web/simulator/scene.js';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -28,13 +29,14 @@ function getModelFromUri(uri: string): RoboProgram | undefined {
 function execute({ uri }: { uri: string }) {
     console.log("Execute...", uri)
     const model = getModelFromUri(uri) as RoboProgram;
-    console.log('uri=', uri, 'model=', model, 'accept=', typeof (model as any)?.entrypoint?.accept);
     if (!model) { console.error('No valid model for', uri); return; }
-    const scene = RoboMl.visitors.RoboMlInterpreter.interprete(model);
-    console.log("scene: ", scene)
+    const scene = RoboMl.visitors.RoboMlInterpreter.interprete(model, sceneCallback);
     connection.sendNotification("custom/execute", scene);
 }
 
+const sceneCallback = (scene: Scene) => {
+    connection.sendNotification("custom/execute", scene);
+}
 
 connection.onNotification("custom/parseAndValidate", ({ uri }: { uri: string }) => {
     console.log("main-browser receiveed 'custom/parseAndValidate' with uri=" + uri)
